@@ -56,7 +56,7 @@ public:
 private:
     void fix_ui_element(REComponent* gui_element);
     void do_scope_tweaks(sdk::renderer::layer::Scene* layer);
-    void center_edge_anchored_ui(REComponent* gui_element);
+    void center_edge_anchored_ui(REComponent* gui_element, bool center);
     void do_ultrawide_fix();
     void do_ultrawide_fov_restore(bool force = false);
     void set_ultrawide_fov(bool enable);
@@ -178,6 +178,7 @@ private:
     std::recursive_mutex m_fov_mutex{};
     std::unordered_map<::REManagedObject*, float> m_fov_map{};
     std::unordered_map<::REManagedObject*, bool> m_vertical_fov_map{};
+    std::unordered_map<size_t, int32_t> m_edge_ui_original_anchors{};
 
     struct {
         std::shared_mutex time_mtx{};

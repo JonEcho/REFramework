@@ -569,7 +569,7 @@ void Graphics::fix_ui_element(REComponent* gui_element) {
     }
 }
 
-void Graphics::center_edge_anchored_ui(REComponent* gui_element) {
+void Graphics::center_edge_anchored_ui(REComponent* gui_element, bool center) {
     if (gui_element == nullptr) {
         return;
     }
@@ -615,17 +615,37 @@ void Graphics::center_edge_anchored_ui(REComponent* gui_element) {
     }
 
     const auto anchor = get_res_adjust_anchor->call<int32_t>(sdk::get_thread_context(), view);
+    const auto name_hash = utility::hash(go_name);
+
+    if (!center) {
+        const auto original = m_edge_ui_original_anchors.find(name_hash);
+
+        if (original != m_edge_ui_original_anchors.end() && anchor == (int32_t)via::gui::ResolutionAdjustAnchor::CenterCenter) {
+            set_res_adjust_anchor->call<void>(sdk::get_thread_context(), view, original->second);
+        }
+
+        return;
+    }
 
     if (anchor == (int32_t)via::gui::ResolutionAdjustAnchor::LeftTop || anchor == (int32_t)via::gui::ResolutionAdjustAnchor::CenterCenter) {
         return;
     }
 
+    m_edge_ui_original_anchors[name_hash] = anchor;
     set_res_adjust_anchor->call<void>(sdk::get_thread_context(), view, (int32_t)via::gui::ResolutionAdjustAnchor::CenterCenter);
 }
 
 bool Graphics::on_pre_gui_draw_element(REComponent* gui_element, void* primitive_context) {
     if (m_disable_gui->value()) {
         return false;
+    }
+
+    if (sdk::GameIdentity::get().is_mhwilds()) {
+        const auto center = m_ultrawide_fix->value() && m_ultrawide_center_edge_ui->value();
+
+        if (center || !m_edge_ui_original_anchors.empty()) {
+            center_edge_anchored_ui(gui_element, center);
+        }
     }
 
     if (!m_ultrawide_fix->value()) {
@@ -639,8 +659,6 @@ bool Graphics::on_pre_gui_draw_element(REComponent* gui_element, void* primitive
         if (m_ultrawide_constrain_ui->value()) {
             fix_ui_element(gui_element);
         }
-    } else if (m_ultrawide_center_edge_ui->value()) {
-        center_edge_anchored_ui(gui_element);
     }
 
     auto game_object = gui_element->get_game_object();
