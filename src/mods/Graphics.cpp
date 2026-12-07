@@ -632,7 +632,7 @@ void Graphics::center_edge_anchored_ui(REComponent* gui_element, bool center) {
 
         if (!center) {
             if (original != m_left_ui_original_roots.end()) {
-                auto position = original->second.original;
+                auto position = original->second;
                 sdk::call_object_func<void*>(root, "set_Position", sdk::get_thread_context(), root, &position);
                 m_left_ui_original_roots.erase(original);
             }
@@ -640,27 +640,15 @@ void Graphics::center_edge_anchored_ui(REComponent* gui_element, bool center) {
             return;
         }
 
-        const auto& size = *m_backbuffer_size;
-        const auto offset = ((float)size[0] * 1080.0f / (float)size[1] - 1920.0f) / 2.0f;
-        const auto current = sdk::call_object_func_easy<Vector4f>(root, "get_Position");
-        const Vector3f current_position{current.x, current.y, current.z};
-
         if (original == m_left_ui_original_roots.end()) {
-            original = m_left_ui_original_roots.emplace(name_hash, LeftMenuRoot{current_position, 0.0f}).first;
-        } else {
-            auto& saved = original->second;
-
-            if (glm::abs(current_position.x - (saved.original.x + saved.applied_offset)) > 0.01f) {
-                saved.original.x = current_position.x;
-            }
-
-            saved.original.y = current_position.y;
-            saved.original.z = current_position.z;
+            const auto current = sdk::call_object_func_easy<Vector4f>(root, "get_Position");
+            original = m_left_ui_original_roots.emplace(name_hash, Vector3f{current.x, current.y, current.z}).first;
         }
 
-        auto position = original->second.original;
+        const auto& size = *m_backbuffer_size;
+        const auto offset = ((float)size[0] * 1080.0f / (float)size[1] - 1920.0f) / 2.0f;
+        auto position = original->second;
         position.x += offset;
-        original->second.applied_offset = offset;
         sdk::call_object_func<void*>(root, "set_Position", sdk::get_thread_context(), root, &position);
 
         return;
