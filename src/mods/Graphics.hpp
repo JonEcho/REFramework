@@ -178,6 +178,7 @@ private:
     std::recursive_mutex m_fov_mutex{};
     std::unordered_map<::REManagedObject*, float> m_fov_map{};
     std::unordered_map<::REManagedObject*, bool> m_vertical_fov_map{};
+    std::mutex m_edge_ui_mutex{};
     std::unordered_map<size_t, int32_t> m_edge_ui_original_anchors{};
 
     struct {
