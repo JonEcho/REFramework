@@ -657,7 +657,6 @@ void Graphics::center_edge_anchored_ui(REComponent* gui_element, bool center) {
 
         if (original != m_edge_ui_original_anchors.end() && anchor == (int32_t)via::gui::ResolutionAdjustAnchor::CenterCenter) {
             set_res_adjust_anchor->call<void>(sdk::get_thread_context(), view, original->second);
-            m_edge_ui_original_anchors.erase(original);
         }
 
         return;
