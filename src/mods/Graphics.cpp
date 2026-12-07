@@ -632,6 +632,7 @@ void Graphics::center_edge_anchored_ui(REComponent* gui_element, bool center) {
             if (original != m_left_ui_original_roots.end()) {
                 auto position = original->second;
                 sdk::call_object_func<void*>(root, "set_Position", sdk::get_thread_context(), root, &position);
+                m_left_ui_original_roots.erase(original);
             }
 
             return;
@@ -656,6 +657,7 @@ void Graphics::center_edge_anchored_ui(REComponent* gui_element, bool center) {
 
         if (original != m_edge_ui_original_anchors.end() && anchor == (int32_t)via::gui::ResolutionAdjustAnchor::CenterCenter) {
             set_res_adjust_anchor->call<void>(sdk::get_thread_context(), view, original->second);
+            m_edge_ui_original_anchors.erase(original);
         }
 
         return;
