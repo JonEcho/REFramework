@@ -646,7 +646,7 @@ bool Graphics::on_pre_gui_draw_element(REComponent* gui_element, void* primitive
         const auto is_wider_than_16_9 = m_backbuffer_size.has_value() &&
             (double)(*m_backbuffer_size)[0] / (double)(*m_backbuffer_size)[1] > 16.0 / 9.0 + 0.01;
         const auto center = m_ultrawide_fix->value() && m_ultrawide_center_edge_ui->value() && is_wider_than_16_9;
-        const auto has_centered_views = [this]() {
+        const auto has_centered_views = !center && [this]() {
             std::scoped_lock _{m_edge_ui_mutex};
             return !m_edge_ui_original_anchors.empty();
         }();
