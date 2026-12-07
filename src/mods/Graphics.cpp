@@ -291,6 +291,7 @@ void Graphics::on_draw_ui() {
                 }
             } else {
                 m_ultrawide_ui_correction->draw("Ultrawide: UI Correction");
+                m_ultrawide_center_edge_ui->draw("Ultrawide: Center Edge-Anchored Menus in 16:9");
             }
             m_ultrawide_vertical_fov->draw("Ultrawide: Enable Vertical FOV");
             m_ultrawide_custom_fov->draw("Ultrawide: Override FOV");
@@ -568,9 +569,91 @@ void Graphics::fix_ui_element(REComponent* gui_element) {
     }
 }
 
+void Graphics::center_edge_anchored_ui(REComponent* gui_element, bool center) {
+    if (gui_element == nullptr) {
+        return;
+    }
+
+    auto game_object = gui_element->get_game_object();
+
+    if (game_object == nullptr || game_object->get_transform() == nullptr) {
+        return;
+    }
+
+    const auto go_name = game_object->get_name();
+
+    if (go_name.starts_with("GUI02") || go_name.starts_with("Fade")) {
+        return;
+    }
+
+    const auto gui_component = game_object->get_transform()->find<REComponent*>("via.gui.GUI");
+
+    if (gui_component == nullptr) {
+        return;
+    }
+
+    static const auto gui_t = sdk::find_type_definition("via.gui.GUI");
+    static const auto view_t = sdk::find_type_definition("via.gui.View");
+
+    if (gui_t == nullptr || view_t == nullptr) {
+        return;
+    }
+
+    static const auto get_view_method = gui_t->get_method("get_View");
+    static const auto get_view_type = view_t->get_method("get_ViewType");
+    static const auto get_res_adjust_anchor = view_t->get_method("get_ResAdjustAnchor");
+    static const auto set_res_adjust_anchor = view_t->get_method("set_ResAdjustAnchor(via.gui.ResolutionAdjustAnchor)");
+
+    if (get_view_method == nullptr || get_view_type == nullptr || get_res_adjust_anchor == nullptr || set_res_adjust_anchor == nullptr) {
+        return;
+    }
+
+    const auto view = get_view_method->call<::REManagedObject*>(sdk::get_thread_context(), gui_component);
+
+    if (view == nullptr || get_view_type->call<int32_t>(sdk::get_thread_context(), view) != (int32_t)via::gui::ViewType::Screen) {
+        return;
+    }
+
+    const auto anchor = get_res_adjust_anchor->call<int32_t>(sdk::get_thread_context(), view);
+    const auto name_hash = utility::hash(go_name);
+
+    std::scoped_lock _{m_edge_ui_mutex};
+
+    if (!center) {
+        const auto original = m_edge_ui_original_anchors.find(name_hash);
+
+        if (original != m_edge_ui_original_anchors.end() && anchor == (int32_t)via::gui::ResolutionAdjustAnchor::CenterCenter) {
+            set_res_adjust_anchor->call<void>(sdk::get_thread_context(), view, original->second);
+        }
+
+        return;
+    }
+
+    if (anchor == (int32_t)via::gui::ResolutionAdjustAnchor::LeftTop || anchor == (int32_t)via::gui::ResolutionAdjustAnchor::CenterCenter) {
+        return;
+    }
+
+    m_edge_ui_original_anchors[name_hash] = anchor;
+    set_res_adjust_anchor->call<void>(sdk::get_thread_context(), view, (int32_t)via::gui::ResolutionAdjustAnchor::CenterCenter);
+}
+
 bool Graphics::on_pre_gui_draw_element(REComponent* gui_element, void* primitive_context) {
     if (m_disable_gui->value()) {
         return false;
+    }
+
+    if (sdk::GameIdentity::get().is_mhwilds()) {
+        const auto is_wider_than_16_9 = m_backbuffer_size.has_value() &&
+            (double)(*m_backbuffer_size)[0] / (double)(*m_backbuffer_size)[1] > 16.0 / 9.0 + 0.01;
+        const auto center = m_ultrawide_fix->value() && m_ultrawide_center_edge_ui->value() && is_wider_than_16_9 && !VR::get()->is_hmd_active();
+        const auto has_centered_views = !center && [this]() {
+            std::scoped_lock _{m_edge_ui_mutex};
+            return !m_edge_ui_original_anchors.empty();
+        }();
+
+        if (center || has_centered_views) {
+            center_edge_anchored_ui(gui_element, center);
+        }
     }
 
     if (!m_ultrawide_fix->value()) {
