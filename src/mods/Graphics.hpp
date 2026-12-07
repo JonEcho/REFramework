@@ -56,6 +56,7 @@ public:
 private:
     void fix_ui_element(REComponent* gui_element);
     void do_scope_tweaks(sdk::renderer::layer::Scene* layer);
+    void center_edge_anchored_ui(REComponent* gui_element);
     void do_ultrawide_fix();
     void do_ultrawide_fov_restore(bool force = false);
     void set_ultrawide_fov(bool enable);
@@ -188,6 +189,7 @@ private:
 #if defined(REFRAMEWORK_UNIVERSAL) || defined(MHWILDS)
     const ModToggle::Ptr m_ultrawide_vertical_fov{ ModToggle::create(generate_name("UltrawideFixVerticalFOV_V2"), true) };
     const ModSlider::Ptr m_ultrawide_ui_correction{ ModSlider::create(generate_name("UltrawideUICorrection"), 0.0f, 100.0f, 100.0f) };
+    const ModToggle::Ptr m_ultrawide_center_edge_ui{ ModToggle::create(generate_name("UltrawideCenterEdgeAnchoredUI"), true) };
 #else
     const ModToggle::Ptr m_ultrawide_vertical_fov{ ModToggle::create(generate_name("UltrawideFixVerticalFOV_V2"), false) };
 #endif
@@ -314,6 +316,7 @@ private:
         *m_ultrawide_constrain_child_ui,
 #if defined(REFRAMEWORK_UNIVERSAL) || defined(MHWILDS)
         *m_ultrawide_ui_correction,
+        *m_ultrawide_center_edge_ui,
 #endif
 
 
