@@ -619,6 +619,38 @@ void Graphics::center_edge_anchored_ui(REComponent* gui_element, bool center) {
 
     std::scoped_lock _{m_edge_ui_mutex};
 
+    if (anchor == (int32_t)via::gui::ResolutionAdjustAnchor::LeftTop && (go_name.starts_with("GUI01") || go_name.starts_with("GUI03") || go_name.starts_with("GUI09"))) {
+        const auto root = sdk::call_object_func_easy<::REManagedObject*>(view, "get_Child");
+
+        if (root == nullptr) {
+            return;
+        }
+
+        auto original = m_left_ui_original_roots.find(name_hash);
+
+        if (!center) {
+            if (original != m_left_ui_original_roots.end()) {
+                auto position = original->second;
+                sdk::call_object_func<void*>(root, "set_Position", sdk::get_thread_context(), root, &position);
+            }
+
+            return;
+        }
+
+        if (original == m_left_ui_original_roots.end()) {
+            const auto current = sdk::call_object_func_easy<Vector4f>(root, "get_Position");
+            original = m_left_ui_original_roots.emplace(name_hash, Vector3f{current.x, current.y, current.z}).first;
+        }
+
+        const auto& size = *m_backbuffer_size;
+        const auto offset = ((float)size[0] * 1080.0f / (float)size[1] - 1920.0f) / 2.0f;
+        auto position = original->second;
+        position.x += offset;
+        sdk::call_object_func<void*>(root, "set_Position", sdk::get_thread_context(), root, &position);
+
+        return;
+    }
+
     if (!center) {
         const auto original = m_edge_ui_original_anchors.find(name_hash);
 
@@ -648,7 +680,7 @@ bool Graphics::on_pre_gui_draw_element(REComponent* gui_element, void* primitive
         const auto center = m_ultrawide_fix->value() && m_ultrawide_center_edge_ui->value() && is_wider_than_16_9 && !VR::get()->is_hmd_active();
         const auto has_centered_views = !center && [this]() {
             std::scoped_lock _{m_edge_ui_mutex};
-            return !m_edge_ui_original_anchors.empty();
+            return !m_edge_ui_original_anchors.empty() || !m_left_ui_original_roots.empty();
         }();
 
         if (center || has_centered_views) {
