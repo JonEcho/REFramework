@@ -619,7 +619,9 @@ void Graphics::center_edge_anchored_ui(REComponent* gui_element, bool center) {
 
     std::scoped_lock _{m_edge_ui_mutex};
 
-    if (anchor == (int32_t)via::gui::ResolutionAdjustAnchor::LeftTop && (go_name.starts_with("GUI01") || go_name.starts_with("GUI03") || go_name.starts_with("GUI09"))) {
+    const auto is_left_menu = go_name == "GUI010101" || go_name == "GUI030000" || go_name == "GUI090000" || go_name == "GUI090001";
+
+    if (anchor == (int32_t)via::gui::ResolutionAdjustAnchor::LeftTop && is_left_menu) {
         const auto root = sdk::call_object_func_easy<::REManagedObject*>(view, "get_Child");
 
         if (root == nullptr) {
@@ -630,7 +632,7 @@ void Graphics::center_edge_anchored_ui(REComponent* gui_element, bool center) {
 
         if (!center) {
             if (original != m_left_ui_original_roots.end()) {
-                auto position = original->second;
+                auto position = original->second.original;
                 sdk::call_object_func<void*>(root, "set_Position", sdk::get_thread_context(), root, &position);
                 m_left_ui_original_roots.erase(original);
             }
@@ -638,15 +640,27 @@ void Graphics::center_edge_anchored_ui(REComponent* gui_element, bool center) {
             return;
         }
 
-        if (original == m_left_ui_original_roots.end()) {
-            const auto current = sdk::call_object_func_easy<Vector4f>(root, "get_Position");
-            original = m_left_ui_original_roots.emplace(name_hash, Vector3f{current.x, current.y, current.z}).first;
-        }
-
         const auto& size = *m_backbuffer_size;
         const auto offset = ((float)size[0] * 1080.0f / (float)size[1] - 1920.0f) / 2.0f;
-        auto position = original->second;
+        const auto current = sdk::call_object_func_easy<Vector4f>(root, "get_Position");
+        const Vector3f current_position{current.x, current.y, current.z};
+
+        if (original == m_left_ui_original_roots.end()) {
+            original = m_left_ui_original_roots.emplace(name_hash, LeftMenuRoot{current_position, 0.0f}).first;
+        } else {
+            auto& saved = original->second;
+
+            if (glm::abs(current_position.x - (saved.original.x + saved.applied_offset)) > 0.01f) {
+                saved.original.x = current_position.x;
+            }
+
+            saved.original.y = current_position.y;
+            saved.original.z = current_position.z;
+        }
+
+        auto position = original->second.original;
         position.x += offset;
+        original->second.applied_offset = offset;
         sdk::call_object_func<void*>(root, "set_Position", sdk::get_thread_context(), root, &position);
 
         return;
